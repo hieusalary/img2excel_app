@@ -30,6 +30,8 @@ app = FastAPI(title="Img2Excel 24/7 Bugfix Server", version="1.0.0")
 REPORTS_DIR = Path(__file__).resolve().parent / "reports"
 REPORTS_DIR.mkdir(parents=True, exist_ok=True)
 
+_LAST_STATUS: dict[str, str] = {"state": "idle", "detail": ""}
+
 
 class FilePatch(BaseModel):
     path: str = Field(description="Relative file path in repo, e.g. src/excel_builder.py")
@@ -143,10 +145,12 @@ def _send_gmail_notification(
     images: list[tuple[str, str, bytes]],
 ) -> None:
     gmail_user = _get_env("GMAIL_USER")
-    gmail_pass = _get_env("GMAIL_APP_PASSWORD")
+    gmail_pass = _get_env("GMAIL_APP_PASSWORD").replace(" ", "")
     notify_to = _get_env("NOTIFY_EMAIL") or gmail_user
     if not gmail_user or not gmail_pass or not notify_to:
-        return
+        msg = "Thiếu GMAIL_USER, GMAIL_APP_PASSWORD hoặc NOTIFY_EMAIL trong Environment Variables."
+        print(f"[ERROR] {msg}", flush=True)
+        raise RuntimeError(msg)
 
     base_url = _get_env("PUBLIC_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
     approve_url = f"{base_url}/action/{report_id}/approve?token={token}"
@@ -275,30 +279,38 @@ def _process_report_background(
     images: list[tuple[str, str, bytes]],
     feedback: str = "",
 ) -> None:
-    repo = _get_env("GITHUB_REPO", "hieusalary/img2excel_app")
-    repo_files = _fetch_repo_code(repo)
-    analysis = _analyze_with_gemini(description, app_version, images, repo_files, developer_feedback=feedback)
+    try:
+        print(f"[REPORT {report_id}] Processing started (images={len(images)})", flush=True)
+        _LAST_STATUS.update({"state": "processing", "detail": f"Report {report_id}"})
+        repo = _get_env("GITHUB_REPO", "hieusalary/img2excel_app")
+        repo_files = _fetch_repo_code(repo)
+        analysis = _analyze_with_gemini(description, app_version, images, repo_files, developer_feedback=feedback)
 
-    report_dir = REPORTS_DIR / report_id
-    report_dir.mkdir(parents=True, exist_ok=True)
-    saved_images: list[dict[str, str]] = []
-    for idx, (fname, mime, raw) in enumerate(images):
-        safe_name = f"img_{idx}_{Path(fname).name}"
-        (report_dir / safe_name).write_bytes(raw)
-        saved_images.append({"filename": safe_name, "mime": mime})
+        report_dir = REPORTS_DIR / report_id
+        report_dir.mkdir(parents=True, exist_ok=True)
+        saved_images: list[dict[str, str]] = []
+        for idx, (fname, mime, raw) in enumerate(images):
+            safe_name = f"img_{idx}_{Path(fname).name}"
+            (report_dir / safe_name).write_bytes(raw)
+            saved_images.append({"filename": safe_name, "mime": mime})
 
-    meta = {
-        "report_id": report_id,
-        "token": token,
-        "description": description,
-        "app_version": app_version,
-        "status": "pending_approval",
-        "analysis": analysis.model_dump(),
-        "images": saved_images,
-    }
-    (report_dir / "report.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+        meta = {
+            "report_id": report_id,
+            "token": token,
+            "description": description,
+            "app_version": app_version,
+            "status": "pending_approval",
+            "analysis": analysis.model_dump(),
+            "images": saved_images,
+        }
+        (report_dir / "report.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    _send_gmail_notification(report_id, token, description, app_version, analysis, images)
+        _send_gmail_notification(report_id, token, description, app_version, analysis, images)
+        print(f"[REPORT {report_id}] Email sent successfully!", flush=True)
+        _LAST_STATUS.update({"state": "sent", "detail": f"Report {report_id} emailed successfully"})
+    except Exception as exc:
+        print(f"[REPORT {report_id}] FAILED: {exc}", flush=True)
+        _LAST_STATUS.update({"state": "error", "detail": f"Report {report_id}: {exc}"})
 
 
 def _load_report(report_id: str, token: str) -> dict:
@@ -314,6 +326,18 @@ def _load_report(report_id: str, token: str) -> dict:
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/status")
+def status() -> dict:
+    return {
+        "gemini_configured": bool(_get_env("GEMINI_API_KEY")),
+        "gmail_user_configured": bool(_get_env("GMAIL_USER")),
+        "gmail_pass_configured": bool(_get_env("GMAIL_APP_PASSWORD")),
+        "notify_email_configured": bool(_get_env("NOTIFY_EMAIL") or _get_env("GMAIL_USER")),
+        "github_token_configured": bool(_get_env("GITHUB_TOKEN")),
+        "last_status": _LAST_STATUS,
+    }
 
 
 @app.post("/report")
