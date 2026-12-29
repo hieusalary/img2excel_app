@@ -32,11 +32,29 @@ II. CÁCH MỞ VÀ SỬ DỤNG HẰNG NGÀY
    - Bước 3: Bấm nút "Mở file Excel ngay" để xem kết quả.
 
 
-III. LƯU Ý QUAN TRỌNG
+III. BÁO CÁO LỖI & CẬP NHẬT BẢN MỚI
 ------------------------------------------------------------
-- Máy tính cần có kết nối Internet khi bấm "Chuyển sang Excel".
-- API Key đã được cài đặt sẵn trong file config.json đi kèm,
-  bạn không cần nhập lại (trừ khi muốn đổi sang key khác ở nút
-  "Cài đặt" góc trên bên phải).
-- Không xóa hoặc đổi tên file config.json và thư mục src.
+1. Nếu gặp lỗi trong quá trình sử dụng:
+   - Bấm nút "Báo cáo lỗi" màu cam ở góc dưới cùng bên phải cửa sổ.
+   - Nhập mô tả ngắn gọn lỗi bạn đang gặp phải.
+   - Có thể bấm "Đính kèm ảnh / Screenshot" để gửi kèm tối đa 5 ảnh
+     (không bắt buộc nếu không có ảnh).
+   - Bấm nút "Submit (Gửi báo cáo)" và chờ thông báo gửi thành công
+     (lần đầu gửi có thể mất khoảng 30-50 giây để hệ thống xử lý).
+     Báo cáo sẽ được tự động gửi về email hỗ trợ để kiểm tra và sửa lỗi.
+
+2. Cập nhật bản sửa lỗi mới:
+   - Khi mở phần mềm, nếu có phiên bản mới, app sẽ tự động hỏi
+     "Bạn có muốn cập nhật ngay không?" -> chỉ cần bấm Yes (Có)
+     rồi mở lại Mo_App_Img2Excel.vbs là dùng ngay bản mới nhất.
+   - Hoặc có thể bấm nút "Cập nhật" ở góc trên để kiểm tra thủ công.
+
+
+IV. LƯU Ý QUAN TRỌNG
+------------------------------------------------------------
+- Máy tính cần có kết nối Internet khi bấm "Chuyển sang Excel" hoặc
+  khi bấm "Submit (Gửi báo cáo)".
+- API Key và địa chỉ hỗ trợ đã được cài đặt sẵn trong file config.json
+  đi kèm, bạn không cần nhập lại.
+- Không xóa hoặc đổi tên file config.json, version.json và thư mục src.
 ============================================================
