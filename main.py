@@ -1,0 +1,6 @@
+"""Entry point for Img2Excel desktop application."""
+
+from src.app_ui import run_app
+
+if __name__ == "__main__":
+    run_app()

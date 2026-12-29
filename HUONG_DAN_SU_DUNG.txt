@@ -1,0 +1,42 @@
+============================================================
+   HƯỚNG DẪN SỬ DỤNG: CHUYỂN ẢNH & PDF SANG EXCEL
+============================================================
+
+I. CÀI ĐẶT (CHỈ CẦN LÀM ĐÚNG 1 LẦN DUY NHẤT LÚC MỚI TẢI VỀ)
+------------------------------------------------------------
+1. Giải nén toàn bộ file .zip này ra một thư mục (ví dụ: D:\Img2Excel).
+   (Lưu ý: KHÔNG chạy trực tiếp bên trong file .zip mà chưa giải nén).
+2. Mở thư mục vừa giải nén, bấm đúp (double-click) vào file:
+      Cai_dat_1_lan.bat
+3. Chờ máy tự động cài đặt (khoảng 1-2 phút, cần có mạng Internet).
+   - Nếu máy hiện thông báo chưa có Python và tự mở cài đặt hoặc nhắc
+     cài từ Microsoft Store, hãy bấm Cài đặt (Install) rồi chạy lại
+     file Cai_dat_1_lan.bat một lần nữa.
+4. Khi màn hình hiện chữ "HOAN TAT!", bấm phím bất kỳ để đóng lại.
+
+
+II. CÁCH MỞ VÀ SỬ DỤNG HẰNG NGÀY
+------------------------------------------------------------
+1. Bấm đúp vào file:
+      Mo_App_Img2Excel.vbs
+   (Bạn có thể bấm chuột phải vào file này -> Send to -> Desktop
+   để đưa biểu tượng ra ngoài màn hình chính cho tiện mở).
+
+2. Trong cửa sổ phần mềm hiện ra, làm theo đúng 3 bước:
+   - Bước 1: Bấm nút "Chọn Ảnh / PDF..." -> chọn 1 hoặc nhiều ảnh
+             (PNG, JPG, WEBP) hoặc file PDF cần chuyển.
+             (Nếu bảng dữ liệu kéo dài liên tục qua nhiều trang PDF,
+             hãy tích vào ô "Gộp nhiều trang PDF vào cùng 1 bảng").
+   - Bước 2: Bấm nút "Chuyển sang Excel" -> chọn nơi lưu file và tên file.
+             Chờ thanh tiến trình chạy xong (khoảng vài giây).
+   - Bước 3: Bấm nút "Mở file Excel ngay" để xem kết quả.
+
+
+III. LƯU Ý QUAN TRỌNG
+------------------------------------------------------------
+- Máy tính cần có kết nối Internet khi bấm "Chuyển sang Excel".
+- API Key đã được cài đặt sẵn trong file config.json đi kèm,
+  bạn không cần nhập lại (trừ khi muốn đổi sang key khác ở nút
+  "Cài đặt" góc trên bên phải).
+- Không xóa hoặc đổi tên file config.json và thư mục src.
+============================================================
