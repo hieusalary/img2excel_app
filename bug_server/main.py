@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 import smtplib
+import time
 import urllib.request
 import zipfile
 from email.message import EmailMessage
@@ -120,20 +121,36 @@ YÊU CẦU:
     for _filename, mime, raw in images:
         contents.append(types.Part.from_bytes(data=raw, mime_type=mime))
 
-    resp = client.models.generate_content(
-        model=model,
-        contents=contents,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=BugAnalysis,
-            temperature=0.1,
-        ),
+    last_exc: Exception | None = None
+    for attempt in range(3):
+        try:
+            resp = client.models.generate_content(
+                model=model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=BugAnalysis,
+                    temperature=0.1,
+                ),
+            )
+            if resp.parsed is not None and isinstance(resp.parsed, BugAnalysis):
+                return resp.parsed
+            if resp.text:
+                return BugAnalysis.model_validate_json(resp.text)
+        except Exception as exc:
+            last_exc = exc
+            if attempt < 2 and any(k in str(exc) for k in ("503", "429", "UNAVAILABLE", "RESOURCE_EXHAUSTED")):
+                time.sleep(2 ** attempt)
+                continue
+            break
+
+    return BugAnalysis(
+        is_valid_bug=True,
+        verification_summary=f"AI tạm thời quá tải nên chưa phân tích tự động được ({last_exc}).",
+        root_cause="Chưa phân tích tự động do Gemini API tạm bận (503).",
+        fix_explanation="Bạn có thể bấm 'Request Change' sau ít phút để AI phân tích lại báo cáo này.",
+        patches=[],
     )
-    if resp.parsed is not None and isinstance(resp.parsed, BugAnalysis):
-        return resp.parsed
-    if resp.text:
-        return BugAnalysis.model_validate_json(resp.text)
-    raise RuntimeError("Gemini không trả về kết quả phân tích.")
 
 
 def _send_gmail_notification(
