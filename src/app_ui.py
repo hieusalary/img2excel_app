@@ -119,13 +119,43 @@ class BugReportDialog(ctk.CTkToplevel):
     def __init__(self, master: ctk.CTk) -> None:
         super().__init__(master)
         self.title("Báo cáo lỗi")
-        self.geometry("520x460")
-        self.resizable(False, False)
+        self.geometry("520x520")
+        self.minsize(480, 460)
         self.transient(master)
         self.grab_set()
 
         self.attached_images: list[Path] = []
         self._is_sending = False
+
+        # Pack bottom buttons first so Submit is always visible regardless of DPI/scaling
+        btn_row = ctk.CTkFrame(self, fg_color="transparent")
+        btn_row.pack(side="bottom", fill="x", padx=20, pady=(6, 16))
+
+        self.send_btn = ctk.CTkButton(
+            btn_row,
+            text="Submit (Gửi báo cáo)",
+            width=180,
+            height=36,
+            fg_color="#D97706",
+            hover_color="#B45309",
+            text_color="white",
+            font=ctk.CTkFont(size=13, weight="bold"),
+            command=self._send,
+        )
+        self.send_btn.pack(side="right")
+
+        ctk.CTkButton(
+            btn_row,
+            text="Đóng",
+            width=90,
+            height=36,
+            fg_color="gray50",
+            hover_color="gray40",
+            command=self.destroy,
+        ).pack(side="right", padx=(0, 10))
+
+        self.status_label = ctk.CTkLabel(self, text="", text_color="gray60")
+        self.status_label.pack(side="bottom", anchor="w", padx=20, pady=(0, 4))
 
         ctk.CTkLabel(
             self,
@@ -133,7 +163,7 @@ class BugReportDialog(ctk.CTkToplevel):
             font=ctk.CTkFont(size=13, weight="bold"),
         ).pack(anchor="w", padx=20, pady=(16, 4))
 
-        self.desc_box = ctk.CTkTextbox(self, height=110)
+        self.desc_box = ctk.CTkTextbox(self, height=100)
         self.desc_box.pack(fill="x", padx=20)
 
         attach_row = ctk.CTkFrame(self, fg_color="transparent")
@@ -153,35 +183,8 @@ class BugReportDialog(ctk.CTkToplevel):
         )
         self.count_label.pack(side="right")
 
-        self.img_list_frame = ctk.CTkScrollableFrame(self, height=120)
-        self.img_list_frame.pack(fill="x", padx=20, pady=(0, 12))
-
-        self.status_label = ctk.CTkLabel(self, text="", text_color="gray60")
-        self.status_label.pack(anchor="w", padx=20, pady=(0, 6))
-
-        btn_row = ctk.CTkFrame(self, fg_color="transparent")
-        btn_row.pack(fill="x", padx=20, pady=(4, 16))
-
-        self.send_btn = ctk.CTkButton(
-            btn_row,
-            text="Submit (Gửi báo cáo)",
-            width=180,
-            fg_color="#D97706",
-            hover_color="#B45309",
-            text_color="white",
-            font=ctk.CTkFont(size=13, weight="bold"),
-            command=self._send,
-        )
-        self.send_btn.pack(side="right")
-
-        ctk.CTkButton(
-            btn_row,
-            text="Đóng",
-            width=90,
-            fg_color="gray50",
-            hover_color="gray40",
-            command=self.destroy,
-        ).pack(side="right", padx=(0, 10))
+        self.img_list_frame = ctk.CTkScrollableFrame(self, height=90)
+        self.img_list_frame.pack(fill="both", expand=True, padx=20, pady=(0, 8))
 
     def _choose_images(self) -> None:
         if self._is_sending:

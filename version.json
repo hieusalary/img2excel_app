@@ -1,4 +1,4 @@
 {
-  "version": "1.0.1",
-  "notes": "Cập nhật thanh Báo cáo lỗi nổi bật ở cuối cửa sổ và nút Submit (không bắt buộc ảnh)."
+  "version": "1.0.2",
+  "notes": "Sửa bố cục hộp thoại Báo cáo lỗi để nút Submit luôn hiển thị rõ ràng."
 }
