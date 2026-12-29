@@ -5,5 +5,8 @@ build/
 dist/
 *.spec
 config.json
+.env
+bug_server/.env
+bug_server/reports/
 tests/outputs/
 *.xlsx

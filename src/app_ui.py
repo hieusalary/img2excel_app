@@ -11,6 +11,7 @@ from tkinter import filedialog, messagebox
 import customtkinter as ctk
 
 from src.ai_extractor import ExtractionError, extract_workbook
+from src.bug_reporter import MAX_REPORT_IMAGES, BugReportError, submit_bug_report
 from src.config import DEFAULT_MODEL, get_api_key, load_config, save_config
 from src.excel_builder import build_excel
 from src.input_loader import InputLoadError, PageImage, load_file
@@ -26,7 +27,7 @@ class SettingsDialog(ctk.CTkToplevel):
     def __init__(self, master: ctk.CTk) -> None:
         super().__init__(master)
         self.title("Cài đặt")
-        self.geometry("480x260")
+        self.geometry("480x330")
         self.resizable(False, False)
         self.transient(master)
         self.grab_set()
@@ -37,7 +38,7 @@ class SettingsDialog(ctk.CTkToplevel):
             self,
             text="Gemini API Key:",
             font=ctk.CTkFont(size=13, weight="bold"),
-        ).pack(anchor="w", padx=20, pady=(18, 4))
+        ).pack(anchor="w", padx=20, pady=(16, 4))
 
         self.api_entry = ctk.CTkEntry(self, width=440, show="*")
         self.api_entry.pack(padx=20)
@@ -48,7 +49,7 @@ class SettingsDialog(ctk.CTkToplevel):
             self,
             text="Thư mục lưu file Excel:",
             font=ctk.CTkFont(size=13, weight="bold"),
-        ).pack(anchor="w", padx=20, pady=(14, 4))
+        ).pack(anchor="w", padx=20, pady=(12, 4))
 
         folder_frame = ctk.CTkFrame(self, fg_color="transparent")
         folder_frame.pack(fill="x", padx=20)
@@ -64,8 +65,19 @@ class SettingsDialog(ctk.CTkToplevel):
             command=self._choose_folder,
         ).pack(side="left")
 
+        ctk.CTkLabel(
+            self,
+            text="Địa chỉ Server báo lỗi (tùy chọn):",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(anchor="w", padx=20, pady=(12, 4))
+
+        self.bug_url_entry = ctk.CTkEntry(self, width=440, placeholder_text="https://...")
+        self.bug_url_entry.pack(padx=20)
+        if cfg.get("bug_report_url"):
+            self.bug_url_entry.insert(0, cfg["bug_report_url"])
+
         btn_frame = ctk.CTkFrame(self, fg_color="transparent")
-        btn_frame.pack(fill="x", padx=20, pady=(24, 12))
+        btn_frame.pack(fill="x", padx=20, pady=(20, 12))
 
         ctk.CTkButton(
             btn_frame,
@@ -95,9 +107,190 @@ class SettingsDialog(ctk.CTkToplevel):
         out_dir = self.folder_entry.get().strip()
         if out_dir:
             cfg["output_dir"] = out_dir
+        cfg["bug_report_url"] = self.bug_url_entry.get().strip()
         save_config(cfg)
         messagebox.showinfo("Thành công", "Đã lưu cài đặt!", parent=self)
         self.destroy()
+
+
+class BugReportDialog(ctk.CTkToplevel):
+    """Dialog allowing end users to describe a bug and attach up to 5 screenshots."""
+
+    def __init__(self, master: ctk.CTk) -> None:
+        super().__init__(master)
+        self.title("Báo cáo lỗi")
+        self.geometry("520x460")
+        self.resizable(False, False)
+        self.transient(master)
+        self.grab_set()
+
+        self.attached_images: list[Path] = []
+        self._is_sending = False
+
+        ctk.CTkLabel(
+            self,
+            text="Mô tả ngắn gọn lỗi bạn gặp phải:",
+            font=ctk.CTkFont(size=13, weight="bold"),
+        ).pack(anchor="w", padx=20, pady=(16, 4))
+
+        self.desc_box = ctk.CTkTextbox(self, height=110)
+        self.desc_box.pack(fill="x", padx=20)
+
+        attach_row = ctk.CTkFrame(self, fg_color="transparent")
+        attach_row.pack(fill="x", padx=20, pady=(12, 6))
+
+        self.add_img_btn = ctk.CTkButton(
+            attach_row,
+            text=f"📎 Đính kèm ảnh / Screenshot (tối đa {MAX_REPORT_IMAGES})",
+            command=self._choose_images,
+        )
+        self.add_img_btn.pack(side="left")
+
+        self.count_label = ctk.CTkLabel(
+            attach_row,
+            text=f"0 / {MAX_REPORT_IMAGES} ảnh",
+            text_color="gray60",
+        )
+        self.count_label.pack(side="right")
+
+        self.img_list_frame = ctk.CTkScrollableFrame(self, height=120)
+        self.img_list_frame.pack(fill="x", padx=20, pady=(0, 12))
+
+        self.status_label = ctk.CTkLabel(self, text="", text_color="gray60")
+        self.status_label.pack(anchor="w", padx=20, pady=(0, 6))
+
+        btn_row = ctk.CTkFrame(self, fg_color="transparent")
+        btn_row.pack(fill="x", padx=20, pady=(4, 16))
+
+        self.send_btn = ctk.CTkButton(
+            btn_row,
+            text="Gửi báo cáo lỗi",
+            width=160,
+            fg_color="#C62828",
+            hover_color="#8E0000",
+            command=self._send,
+        )
+        self.send_btn.pack(side="right")
+
+        ctk.CTkButton(
+            btn_row,
+            text="Đóng",
+            width=90,
+            fg_color="gray50",
+            hover_color="gray40",
+            command=self.destroy,
+        ).pack(side="right", padx=(0, 10))
+
+    def _choose_images(self) -> None:
+        if self._is_sending:
+            return
+        remaining = MAX_REPORT_IMAGES - len(self.attached_images)
+        if remaining <= 0:
+            messagebox.showwarning("Đã đủ ảnh", f"Chỉ được đính kèm tối đa {MAX_REPORT_IMAGES} ảnh.", parent=self)
+            return
+        paths = filedialog.askopenfilenames(
+            title="Chọn ảnh chụp màn hình hoặc ảnh liên quan đến lỗi",
+            filetypes=[("Hình ảnh", "*.png *.jpg *.jpeg *.webp *.bmp")],
+            parent=self,
+        )
+        if not paths:
+            return
+        for p in paths:
+            if len(self.attached_images) >= MAX_REPORT_IMAGES:
+                messagebox.showwarning(
+                    "Giới hạn ảnh",
+                    f"Chỉ lấy tối đa {MAX_REPORT_IMAGES} ảnh đầu tiên.",
+                    parent=self,
+                )
+                break
+            path_obj = Path(p)
+            if path_obj not in self.attached_images:
+                self.attached_images.append(path_obj)
+        self._refresh_image_list()
+
+    def _remove_image(self, idx: int) -> None:
+        if 0 <= idx < len(self.attached_images):
+            self.attached_images.pop(idx)
+            self._refresh_image_list()
+
+    def _refresh_image_list(self) -> None:
+        for child in self.img_list_frame.winfo_children():
+            child.destroy()
+        self.count_label.configure(text=f"{len(self.attached_images)} / {MAX_REPORT_IMAGES} ảnh")
+        for idx, img_path in enumerate(self.attached_images):
+            row = ctk.CTkFrame(self.img_list_frame, fg_color="transparent")
+            row.pack(fill="x", pady=2)
+            ctk.CTkLabel(row, text=f"{idx + 1}. {img_path.name}", anchor="w").pack(
+                side="left", fill="x", expand=True
+            )
+            ctk.CTkButton(
+                row,
+                text="Xóa",
+                width=55,
+                height=24,
+                fg_color="gray45",
+                hover_color="gray35",
+                command=lambda i=idx: self._remove_image(i),
+            ).pack(side="right")
+
+    def _send(self) -> None:
+        if self._is_sending:
+            return
+        cfg = load_config()
+        server_url = str(cfg.get("bug_report_url", "")).strip()
+        if not server_url:
+            messagebox.showwarning(
+                "Chưa cấu hình Server",
+                "Chưa có địa chỉ Server báo lỗi. Vui lòng nhập URL Server trong phần '⚙ Cài đặt'.",
+                parent=self,
+            )
+            return
+
+        description = self.desc_box.get("1.0", "end").strip()
+        if not description:
+            messagebox.showwarning("Thiếu mô tả", "Vui lòng nhập mô tả ngắn gọn về lỗi.", parent=self)
+            return
+
+        self._is_sending = True
+        self.send_btn.configure(state="disabled")
+        self.add_img_btn.configure(state="disabled")
+        self.status_label.configure(text="Đang gửi báo cáo lỗi...", text_color=("gray10", "gray90"))
+
+        images = list(self.attached_images)
+        version = get_local_version()
+
+        def _worker() -> None:
+            try:
+                submit_bug_report(
+                    server_url=server_url,
+                    description=description,
+                    image_paths=images,
+                    app_version=version,
+                )
+
+                def _ok() -> None:
+                    self._is_sending = False
+                    messagebox.showinfo(
+                        "Đã gửi báo cáo",
+                        "Cảm ơn bạn! Báo cáo lỗi đã được gửi đi để kiểm tra và khắc phục.",
+                        parent=self,
+                    )
+                    self.destroy()
+
+                self.after(0, _ok)
+            except BugReportError as exc:
+                msg = str(exc)
+
+                def _err() -> None:
+                    self._is_sending = False
+                    self.send_btn.configure(state="normal")
+                    self.add_img_btn.configure(state="normal")
+                    self.status_label.configure(text=msg, text_color="#C62828")
+                    messagebox.showerror("Không thể gửi báo cáo", msg, parent=self)
+
+                self.after(0, _err)
+
+        threading.Thread(target=_worker, daemon=True).start()
 
 
 class Img2ExcelApp(ctk.CTk):
@@ -106,8 +299,8 @@ class Img2ExcelApp(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Chuyển Ảnh & PDF sang Excel")
-        self.geometry("620x470")
-        self.minsize(560, 440)
+        self.geometry("620x520")
+        self.minsize(560, 490)
 
         self.selected_files: list[Path] = []
         self.last_output_path: Path | None = None
@@ -255,8 +448,28 @@ class Img2ExcelApp(ctk.CTk):
         )
         self.open_folder_btn.pack(side="left", fill="x", expand=True)
 
+        # Footer: Bug Report button
+        footer_frame = ctk.CTkFrame(self, fg_color="transparent")
+        footer_frame.pack(fill="x", padx=24, pady=(4, 14))
+
+        ctk.CTkButton(
+            footer_frame,
+            text="🐞 Báo cáo lỗi",
+            width=120,
+            height=30,
+            fg_color="transparent",
+            border_width=1,
+            border_color="gray50",
+            text_color=("gray20", "gray85"),
+            hover_color=("gray85", "gray25"),
+            command=self._open_bug_report,
+        ).pack(side="right")
+
     def _open_settings(self) -> None:
         SettingsDialog(self)
+
+    def _open_bug_report(self) -> None:
+        BugReportDialog(self)
 
     def _check_update_async(self, silent: bool = False) -> None:
         if self._is_running:
