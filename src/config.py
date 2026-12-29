@@ -55,7 +55,7 @@ def load_config(config_path: Path | None = None) -> dict[str, Any]:
         "api_key": "",
         "model": DEFAULT_MODEL,
         "output_dir": str(get_default_output_dir()),
-        "bug_report_url": "",
+        "bug_report_url": "https://bug-server.onrender.com",
     }
     if not path.exists():
         return defaults

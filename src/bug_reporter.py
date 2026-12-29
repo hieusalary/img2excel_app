@@ -22,7 +22,7 @@ def submit_bug_report(
     description: str,
     image_paths: Sequence[str | Path],
     app_version: str = "1.0.0",
-    timeout: int = 30,
+    timeout: int = 90,
 ) -> dict:
     """Send a bug report with description and up to 5 images to the bugfix server."""
     url = server_url.strip().rstrip("/")
