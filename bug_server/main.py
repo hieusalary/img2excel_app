@@ -144,11 +144,12 @@ def _send_gmail_notification(
     analysis: BugAnalysis,
     images: list[tuple[str, str, bytes]],
 ) -> None:
+    webhook_url = _get_env("GMAIL_WEBHOOK_URL")
     gmail_user = _get_env("GMAIL_USER")
     gmail_pass = _get_env("GMAIL_APP_PASSWORD").replace(" ", "")
     notify_to = _get_env("NOTIFY_EMAIL") or gmail_user
-    if not gmail_user or not gmail_pass or not notify_to:
-        msg = "Thiếu GMAIL_USER, GMAIL_APP_PASSWORD hoặc NOTIFY_EMAIL trong Environment Variables."
+    if not webhook_url and (not gmail_user or not gmail_pass or not notify_to):
+        msg = "Thiếu GMAIL_WEBHOOK_URL (hoặc GMAIL_USER / GMAIL_APP_PASSWORD) trong Environment Variables."
         print(f"[ERROR] {msg}", flush=True)
         raise RuntimeError(msg)
 
@@ -189,8 +190,30 @@ def _send_gmail_notification(
     </html>
     """
 
+    subject = f"[Img2Excel] Bug #{report_id} - {status_badge}"
+
+    if webhook_url:
+        payload = {
+            "to": notify_to,
+            "subject": subject,
+            "html_body": html_body,
+            "attachments": [
+                {
+                    "filename": filename,
+                    "mime": mime,
+                    "base64": base64.b64encode(raw).decode("ascii"),
+                }
+                for filename, mime, raw in images
+            ],
+        }
+        with httpx.Client(timeout=30, follow_redirects=True) as client:
+            resp = client.post(webhook_url, json=payload)
+            if resp.status_code not in (200, 201):
+                raise RuntimeError(f"Google Apps Script webhook error ({resp.status_code}): {resp.text[:300]}")
+        return
+
     msg = EmailMessage()
-    msg["Subject"] = f"[Img2Excel] Bug #{report_id} - {status_badge}"
+    msg["Subject"] = subject
     msg["From"] = gmail_user
     msg["To"] = notify_to
     msg.set_content(
@@ -332,6 +355,7 @@ def health() -> dict[str, str]:
 def status() -> dict:
     return {
         "gemini_configured": bool(_get_env("GEMINI_API_KEY")),
+        "gmail_webhook_configured": bool(_get_env("GMAIL_WEBHOOK_URL")),
         "gmail_user_configured": bool(_get_env("GMAIL_USER")),
         "gmail_pass_configured": bool(_get_env("GMAIL_APP_PASSWORD")),
         "notify_email_configured": bool(_get_env("NOTIFY_EMAIL") or _get_env("GMAIL_USER")),
