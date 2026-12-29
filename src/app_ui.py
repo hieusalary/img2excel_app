@@ -141,7 +141,7 @@ class BugReportDialog(ctk.CTkToplevel):
 
         self.add_img_btn = ctk.CTkButton(
             attach_row,
-            text=f"📎 Đính kèm ảnh / Screenshot (tối đa {MAX_REPORT_IMAGES})",
+            text=f"📎 Đính kèm ảnh / Screenshot (tùy chọn, tối đa {MAX_REPORT_IMAGES})",
             command=self._choose_images,
         )
         self.add_img_btn.pack(side="left")
@@ -164,10 +164,12 @@ class BugReportDialog(ctk.CTkToplevel):
 
         self.send_btn = ctk.CTkButton(
             btn_row,
-            text="Gửi báo cáo lỗi",
-            width=160,
-            fg_color="#C62828",
-            hover_color="#8E0000",
+            text="Submit (Gửi báo cáo)",
+            width=180,
+            fg_color="#D97706",
+            hover_color="#B45309",
+            text_color="white",
+            font=ctk.CTkFont(size=13, weight="bold"),
             command=self._send,
         )
         self.send_btn.pack(side="right")
@@ -448,22 +450,29 @@ class Img2ExcelApp(ctk.CTk):
         )
         self.open_folder_btn.pack(side="left", fill="x", expand=True)
 
-        # Footer: Bug Report button
-        footer_frame = ctk.CTkFrame(self, fg_color="transparent")
-        footer_frame.pack(fill="x", padx=24, pady=(4, 14))
+        # Footer: Sticky bottom bar with distinct background for Bug Report
+        footer_frame = ctk.CTkFrame(self, fg_color=("#E6EAF0", "#26292E"), corner_radius=0, height=48)
+        footer_frame.pack(side="bottom", fill="x")
+        footer_frame.pack_propagate(False)
+
+        ctk.CTkLabel(
+            footer_frame,
+            text="Gặp sự cố khi sử dụng?",
+            font=ctk.CTkFont(size=12),
+            text_color=("gray35", "gray70"),
+        ).pack(side="left", padx=(24, 0))
 
         ctk.CTkButton(
             footer_frame,
             text="🐞 Báo cáo lỗi",
-            width=120,
+            width=130,
             height=30,
-            fg_color="transparent",
-            border_width=1,
-            border_color="gray50",
-            text_color=("gray20", "gray85"),
-            hover_color=("gray85", "gray25"),
+            fg_color="#D97706",
+            hover_color="#B45309",
+            text_color="white",
+            font=ctk.CTkFont(size=12, weight="bold"),
             command=self._open_bug_report,
-        ).pack(side="right")
+        ).pack(side="right", padx=24, pady=9)
 
     def _open_settings(self) -> None:
         SettingsDialog(self)
