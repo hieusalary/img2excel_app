@@ -271,7 +271,10 @@ def _push_patches_to_github(patches: list[FilePatch], summary: str) -> str:
     with httpx.Client(timeout=20) as client:
         # Update patched source files
         for patch in patches:
-            api_url = f"https://api.github.com/repos/{repo}/contents/{patch.path}"
+            clean_path = patch.path.strip().lstrip("./\\").replace("\\", "/")
+            if not clean_path:
+                continue
+            api_url = f"https://api.github.com/repos/{repo}/contents/{clean_path}"
             sha: Optional[str] = None
             get_resp = client.get(api_url, headers=headers)
             if get_resp.status_code == 200:
@@ -418,7 +421,18 @@ def approve_fix(report_id: str, token: str = Query(...)) -> HTMLResponse:
     if not analysis.patches:
         msg = "Đã xác nhận Approve, nhưng AI chưa tạo patch code tự động cho báo cáo này."
     else:
-        msg = _push_patches_to_github(analysis.patches, analysis.fix_explanation)
+        try:
+            msg = _push_patches_to_github(analysis.patches, analysis.fix_explanation)
+        except Exception as exc:
+            print(f"[APPROVE {report_id}] FAILED: {exc}", flush=True)
+            return HTMLResponse(
+                f"<html><body style='font-family:Arial;padding:32px;'>"
+                f"<h2 style='color:#C62828;'>❌ Không thể tự động push lên GitHub cho báo cáo #{html.escape(report_id)}</h2>"
+                f"<p><b>Chi tiết lỗi:</b> <code>{html.escape(str(exc))}</code></p>"
+                f"<p>Gợi ý: Kiểm tra lại <code>GITHUB_TOKEN</code> trên Render đã cấp quyền <b>Contents: Read and write</b> cho repo <code>hieusalary/img2excel_app</code> chưa.</p>"
+                f"</body></html>",
+                status_code=500,
+            )
 
     meta["status"] = "approved"
     (REPORTS_DIR / report_id / "report.json").write_text(
