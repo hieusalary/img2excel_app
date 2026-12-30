@@ -114,6 +114,34 @@ def generate_all(samples_dir: Path) -> dict[str, Path]:
         ],
     )
 
+    # TC-F06: Tax percentage table (regression test for tax % -> multiply)
+    tax_pct_path = _draw_table_image(
+        samples_dir / "tax_percent_table.png",
+        title="BẢNG TÍNH THUẾ THEO THUẾ SUẤT (%)",
+        col_widths=[140, 130, 150, 110, 130],
+        rows=[
+            ["Sản phẩm", "Đơn giá", "Tiền chưa thuế", "Thuế suất", "Tiền thuế"],
+            ["Sản phẩm A", "12,000", "24,000", "8%", "1,920"],
+            ["Sản phẩm B", "3,000", "12,000", "10%", "1,200"],
+            ["Sản phẩm C", "10,000", "20,000", "5%", "1,000"],
+            ["Tổng cộng", "", "56,000", "", "4,120"],
+        ],
+    )
+
+    # TC-F07: Vietnamese dot-thousands negative & large numbers (regression test)
+    vn_dots_path = _draw_table_image(
+        samples_dir / "vn_dot_thousands.png",
+        title="BẢNG ĐỐI CHIẾU CÔNG NỢ",
+        col_widths=[160, 160, 160, 180],
+        rows=[
+            ["Mã chứng từ", "Tiền hàng", "Tiền thuế", "Ghi chú"],
+            ["HD001", "100.000.000", "10.000.000", ""],
+            ["HD002", "50.000.000", "4.000.000", ""],
+            ["HD003", "-10.000.000", "-800.000", "Hóa đơn CKTM"],
+            ["Tổng cộng", "140.000.000", "13.200.000", ""],
+        ],
+    )
+
     # TC-F05: Multi-page PDF combining 2 tables
     pdf_path = samples_dir / "multi_page.pdf"
     doc = pymupdf.open()
@@ -129,6 +157,8 @@ def generate_all(samples_dir: Path) -> dict[str, Path]:
         "invoice_basic": invoice_path,
         "quote_vat": quote_path,
         "revenue_2d": rev_path,
+        "tax_percent_table": tax_pct_path,
+        "vn_dot_thousands": vn_dots_path,
         "multi_page_pdf": pdf_path,
     }
 

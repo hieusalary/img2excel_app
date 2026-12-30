@@ -52,3 +52,25 @@ def test_submit_bug_report_sends_multipart_with_images(tmp_path: Path) -> None:
     assert captured["url"] == "https://bug.example.com/report"
     assert b"err1.png" in captured["data"]
     assert b"1.0.0" in captured["data"]
+
+
+def test_submit_bug_report_allows_zero_images() -> None:
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    captured = {}
+
+    def _fake_urlopen(req, timeout=90):
+        captured["data"] = req.data
+        return _FakeResp(b'{"status": "accepted", "report_id": "noimg123"}')
+
+    with patch("src.bug_reporter.urllib.request.urlopen", side_effect=_fake_urlopen):
+        res = submit_bug_report("https://bug.example.com", "Lỗi không có ảnh", [], app_version="1.0.5")
+
+    assert res["status"] == "accepted"
+    assert b"noimg123" not in captured["data"]
+    assert "Lỗi không có ảnh".encode("utf-8") in captured["data"]

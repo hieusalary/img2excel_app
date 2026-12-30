@@ -55,3 +55,30 @@ def test_apply_update_preserves_config_json(tmp_path: Path) -> None:
     assert get_local_version(tmp_path) == "1.0.2"
     assert (tmp_path / "src" / "old.py").read_text(encoding="utf-8") == "# new"
     assert json.loads((tmp_path / "config.json").read_text(encoding="utf-8"))["api_key"] == "KEEP_ME"
+
+
+def test_check_for_update_falls_back_when_api_fails(tmp_path: Path) -> None:
+    (tmp_path / "version.json").write_text('{"version": "1.0.2"}', encoding="utf-8")
+    remote_payload = json.dumps({"version": "1.0.5", "notes": "Fallback OK"}).encode("utf-8")
+
+    class _FakeResp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    calls: list[str] = []
+
+    def _fake_urlopen(req, timeout=5):
+        calls.append(req.full_url)
+        if "api.github.com" in req.full_url:
+            raise RuntimeError("API rate limited")
+        return _FakeResp(remote_payload)
+
+    with patch("src.updater.urllib.request.urlopen", side_effect=_fake_urlopen):
+        info = check_for_update(base_dir=tmp_path)
+
+    assert len(calls) == 2
+    assert info is not None
+    assert info["version"] == "1.0.5"
