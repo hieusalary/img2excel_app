@@ -36,7 +36,8 @@ _LAST_STATUS: dict[str, str] = {"state": "idle", "detail": ""}
 
 class FilePatch(BaseModel):
     path: str = Field(description="Relative file path in repo, e.g. src/excel_builder.py")
-    new_content: str = Field(description="Full updated file content")
+    target: str = Field(description="Exact existing code snippet to replace (empty string only if creating a new file)")
+    replacement: str = Field(description="New code snippet to replace target with")
 
 
 class BugAnalysis(BaseModel):
@@ -114,7 +115,12 @@ MÃ NGUỒN HIỆN TẠI:
 
 YÊU CẦU:
 1. Xác minh xem lỗi này có thật không (`is_valid_bug`), giải thích ngắn gọn bằng tiếng Việt (`verification_summary`, `root_cause`, `fix_explanation`).
-2. Nếu xác định được cách sửa trong mã nguồn, trả về `patches` gồm đường dẫn file (`path`, ví dụ `src/excel_builder.py`) và toàn bộ nội dung file mới (`new_content`). Chỉ sửa các file thực sự cần thiết.
+2. Nếu `is_valid_bug` là `true` (và lỗi nằm trong mã nguồn), BẮT BUỘC phải tạo ít nhất 1 phần tử trong `patches` để sửa lỗi.
+   Mỗi phần tử trong `patches` gồm:
+   - `path`: đường dẫn file cần sửa (ví dụ `src/app_ui.py` hoặc `src/excel_builder.py`)
+   - `target`: đoạn code CŨ chính xác từng ký tự đang có trong file cần thay thế
+   - `replacement`: đoạn code MỚI thay thế cho `target`
+   (Không cần viết lại toàn bộ file, chỉ cần trích đoạn `target` đủ rõ để thay thế chính xác).
 3. Trả về đúng JSON theo schema.
 """
     contents: list = [prompt]
@@ -269,19 +275,39 @@ def _push_patches_to_github(patches: list[FilePatch], summary: str) -> str:
     }
 
     with httpx.Client(timeout=20) as client:
-        # Update patched source files
+        # Group patches by file path and apply search-and-replace onto current GitHub file content
+        patches_by_file: dict[str, list[FilePatch]] = {}
         for patch in patches:
             clean_path = patch.path.strip().lstrip("./\\").replace("\\", "/")
-            if not clean_path:
-                continue
+            if clean_path:
+                patches_by_file.setdefault(clean_path, []).append(patch)
+
+        applied_count = 0
+        for clean_path, file_patches in patches_by_file.items():
             api_url = f"https://api.github.com/repos/{repo}/contents/{clean_path}"
             sha: Optional[str] = None
+            current_text = ""
             get_resp = client.get(api_url, headers=headers)
             if get_resp.status_code == 200:
-                sha = get_resp.json().get("sha")
+                file_json = get_resp.json()
+                sha = file_json.get("sha")
+                current_text = base64.b64decode(file_json["content"]).decode("utf-8")
+
+            updated_text = current_text
+            for p in file_patches:
+                if not p.target:
+                    updated_text = p.replacement
+                elif p.target in updated_text:
+                    updated_text = updated_text.replace(p.target, p.replacement, 1)
+                else:
+                    raise RuntimeError(f"Không tìm thấy đoạn code cần thay trong {clean_path}.")
+
+            if updated_text == current_text:
+                continue
+
             payload: dict = {
                 "message": f"fix: {summary[:60]}",
-                "content": base64.b64encode(patch.new_content.encode("utf-8")).decode("ascii"),
+                "content": base64.b64encode(updated_text.encode("utf-8")).decode("ascii"),
                 "branch": "main",
             }
             if sha:
@@ -289,6 +315,10 @@ def _push_patches_to_github(patches: list[FilePatch], summary: str) -> str:
             put_resp = client.put(api_url, headers=headers, json=payload)
             if put_resp.status_code not in (200, 201):
                 raise RuntimeError(f"GitHub API error ({put_resp.status_code}): {put_resp.text}")
+            applied_count += 1
+
+        if applied_count == 0:
+            raise RuntimeError("Không có thay đổi nào được áp dụng lên GitHub.")
 
         # Bump version.json so user apps auto-update
         ver_url = f"https://api.github.com/repos/{repo}/contents/version.json"
