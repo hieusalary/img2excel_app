@@ -23,8 +23,8 @@ Hãy đọc kỹ hình ảnh bảng dữ liệu được cung cấp và chuyển
 QUY TẮC BẮT BUỘC:
 1. Giữ nguyên toàn bộ nội dung chữ tiếng Việt có dấu và các con số gốc (không tự bịa số).
 2. Với các ô là GIÁ TRỊ SỐ (số lượng, đơn giá, phần trăm, tiền... không phải công thức): đặt `type = "number"` và `value` là chuỗi số thuần (không chứa ký tự tiền tệ như `đ` hay `VND`). QUAN TRỌNG: Nếu ảnh dùng dấu chấm `.` hoặc dấu phẩy `,` để ngăn cách hàng nghìn kiểu Việt Nam (ví dụ `100.000.000`, `-10.000.000`, `-800.000`), PHẢI bỏ toàn bộ dấu ngăn cách hàng nghìn để trả về số nguyên thuần (ví dụ `"100000000"`, `"-10000000"`, `"-800000"`). Chỉ giữ dấu `.` khi đó thực sự là số thập phân (ví dụ `"12.5"`).
-3. Với các ô là KẾT QUẢ TÍNH TOÁN (ví dụ: Thành tiền = Số lượng * Đơn giá; Tổng cộng = SUM(...); Trung bình = AVERAGE(...); Chiết khấu = Tạm tính * %; Thuế VAT = ...; Tổng thanh toán = ...; Tổng hàng ngang hoặc Tổng cột dọc):
-   - BẮT BUỘC đặt `type = "formula"` và `value` là công thức Excel bắt đầu bằng dấu `=`, dùng tên hàm tiếng Anh chuẩn (`SUM`, `AVERAGE`, `ROUND`, `IF`...).
+3. Với các ô là KẾT QUẢ TÍNH TOÁN (ví dụ: Thành tiền = Số lượng * Đơn giá; Tiền thuế GTGT = Thành tiền * Thuế suất; Tổng thanh toán = Thành tiền + Tiền thuế GTGT; Tổng cộng = SUM(...)):
+   - BẮT BUỘC đặt `type = "formula"` và `value` là công thức Excel bắt đầu bằng dấu `=`, dùng tên hàm tiếng Anh chuẩn (`SUM`, `AVERAGE`, `ROUND`, `IF`...). Đảm bảo tọa độ ô tham chiếu trong công thức (ví dụ Thành tiền = Số lượng * Đơn giá, Tiền thuế GTGT = Thành tiền * Thuế suất) chính xác tuyệt đối theo từng cột.
    - Tọa độ ô trong công thức PHẢI khớp chính xác với vị trí hàng (1-indexed: hàng đầu tiên trong `rows` là dòng 1, hàng thứ 2 là dòng 2...) và cột (`A` là cột đầu tiên `cells[0]`, `B` là `cells[1]`, `C` là `cells[2]`...).
 4. Hàng tiêu đề bảng đặt `type = "header"`. Nhãn của dòng tổng cộng (ví dụ "Tổng cộng", "Cộng tiền hàng", "Thuế VAT", "Tổng thanh toán") đặt `type = "total_label"`.
 5. Nếu bảng có các hàng có số lượng cột khác nhau, hãy đệm thêm ô `type = "text", value = ""` sao cho các hàng thẳng cột với nhau để tọa độ công thức luôn chính xác.
