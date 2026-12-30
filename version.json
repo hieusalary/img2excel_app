@@ -1,4 +1,4 @@
 {
-  "version": "1.0.2",
-  "notes": "Sửa bố cục hộp thoại Báo cáo lỗi để nút Submit luôn hiển thị rõ ràng."
+  "version": "1.0.3",
+  "notes": "Cập nhật lại quy tắc trong `_EXTRACTION_PROMPT` tại `src/ai_extractor.py` để làm rõ cách AI nhận diện các cột Thành tiền"
 }
