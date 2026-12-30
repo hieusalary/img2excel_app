@@ -1,4 +1,4 @@
 {
-  "version": "1.0.7",
-  "notes": "Cần cập nhật lại quy tắc trong `_EXTRACTION_PROMPT` tại file `src/ai_extractor.py` để làm rõ logic tạo công thức cho cột"
+  "version": "1.0.5",
+  "notes": "Làm rõ quy tắc công thức cột thuế/chiết khấu (% hoặc 0.x dùng phép nhân, tiền tuyệt đối dùng cộng/trừ)."
 }

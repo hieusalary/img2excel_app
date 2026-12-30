@@ -206,7 +206,7 @@ def _send_gmail_notification(
             ✅ Approve &amp; Cập nhật
           </a>
           <a href="{change_url}" style="display:inline-block; padding:12px 22px; background:#1565C0; color:#fff; text-decoration:none; border-radius:6px; font-weight:bold;">
-            🔄 Request Change
+            ✎ Request Change
           </a>
         </div>
       </body>
