@@ -1,4 +1,4 @@
 {
-  "version": "1.0.3",
-  "notes": "Cập nhật lại quy tắc trong `_EXTRACTION_PROMPT` tại `src/ai_extractor.py` để làm rõ cách AI nhận diện các cột Thành tiền"
+  "version": "1.0.4",
+  "notes": "Cập nhật kiểm tra phiên bản tức thì không bị cache CDN và sửa mép dưới nút Báo cáo lỗi."
 }

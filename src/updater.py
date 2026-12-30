@@ -15,6 +15,7 @@ from typing import Callable, Optional
 from src.config import get_app_base_dir
 
 GITHUB_REPO = "hieusalary/img2excel_app"
+API_VERSION_URL = f"https://api.github.com/repos/{GITHUB_REPO}/contents/version.json"
 VERSION_URL = f"https://raw.githubusercontent.com/{GITHUB_REPO}/main/version.json"
 ZIP_URL = f"https://github.com/{GITHUB_REPO}/archive/refs/heads/main.zip"
 
@@ -57,11 +58,21 @@ def check_for_update(
     timeout: int = 5,
 ) -> dict[str, str] | None:
     """Return {'version': ..., 'notes': ...} if a newer version exists on GitHub, else None."""
-    try:
-        req = urllib.request.Request(VERSION_URL, headers={"User-Agent": "Img2Excel-Updater"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except Exception:
+    data = None
+    for url, extra_headers in (
+        (API_VERSION_URL, {"Accept": "application/vnd.github.raw+json"}),
+        (VERSION_URL, {}),
+    ):
+        try:
+            headers = {"User-Agent": "Img2Excel-Updater", "Cache-Control": "no-cache", **extra_headers}
+            req = urllib.request.Request(url, headers=headers)
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                break
+        except Exception:
+            continue
+
+    if not isinstance(data, dict):
         return None
 
     remote_ver = str(data.get("version", "")).strip()

@@ -304,8 +304,8 @@ class Img2ExcelApp(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Chuyển Ảnh & PDF sang Excel")
-        self.geometry("620x520")
-        self.minsize(560, 490)
+        self.geometry("620x550")
+        self.minsize(560, 520)
 
         self.selected_files: list[Path] = []
         self.last_output_path: Path | None = None
@@ -315,6 +315,30 @@ class Img2ExcelApp(ctk.CTk):
         self.after(1200, lambda: self._check_update_async(silent=True))
 
     def _build_ui(self) -> None:
+        # Footer: Pack bottom bar FIRST so it is never clipped
+        footer_frame = ctk.CTkFrame(self, fg_color=("#E6EAF0", "#26292E"), corner_radius=0, height=50)
+        footer_frame.pack(side="bottom", fill="x")
+        footer_frame.pack_propagate(False)
+
+        ctk.CTkLabel(
+            footer_frame,
+            text="Gặp sự cố khi sử dụng?",
+            font=ctk.CTkFont(size=12),
+            text_color=("gray35", "gray70"),
+        ).pack(side="left", padx=(24, 0))
+
+        ctk.CTkButton(
+            footer_frame,
+            text="🐞 Báo cáo lỗi",
+            width=130,
+            height=32,
+            fg_color="#D97706",
+            hover_color="#B45309",
+            text_color="white",
+            font=ctk.CTkFont(size=12, weight="bold"),
+            command=self._open_bug_report,
+        ).pack(side="right", padx=24, pady=9)
+
         # Header
         header_frame = ctk.CTkFrame(self, fg_color="transparent")
         header_frame.pack(fill="x", padx=24, pady=(18, 10))
@@ -452,30 +476,6 @@ class Img2ExcelApp(ctk.CTk):
             command=self._open_folder,
         )
         self.open_folder_btn.pack(side="left", fill="x", expand=True)
-
-        # Footer: Sticky bottom bar with distinct background for Bug Report
-        footer_frame = ctk.CTkFrame(self, fg_color=("#E6EAF0", "#26292E"), corner_radius=0, height=48)
-        footer_frame.pack(side="bottom", fill="x")
-        footer_frame.pack_propagate(False)
-
-        ctk.CTkLabel(
-            footer_frame,
-            text="Gặp sự cố khi sử dụng?",
-            font=ctk.CTkFont(size=12),
-            text_color=("gray35", "gray70"),
-        ).pack(side="left", padx=(24, 0))
-
-        ctk.CTkButton(
-            footer_frame,
-            text="🐞 Báo cáo lỗi",
-            width=130,
-            height=30,
-            fg_color="#D97706",
-            hover_color="#B45309",
-            text_color="white",
-            font=ctk.CTkFont(size=12, weight="bold"),
-            command=self._open_bug_report,
-        ).pack(side="right", padx=24, pady=9)
 
     def _open_settings(self) -> None:
         SettingsDialog(self)
