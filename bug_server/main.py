@@ -262,6 +262,34 @@ def _bump_patch_version(ver: str) -> str:
     return ".".join(str(x) for x in parts[:3])
 
 
+def _apply_patch_text(current_text: str, target: str, replacement: str) -> str | None:
+    """Apply a target->replacement edit tolerating CRLF/LF and trailing-space differences."""
+    if not target:
+        return replacement
+    if target in current_text:
+        return current_text.replace(target, replacement, 1)
+
+    norm_current = current_text.replace("\r\n", "\n")
+    norm_target = target.replace("\r\n", "\n")
+    norm_repl = replacement.replace("\r\n", "\n")
+    if norm_target in norm_current:
+        return norm_current.replace(norm_target, norm_repl, 1)
+
+    # Fallback: match line-by-line ignoring trailing spaces
+    cur_lines = norm_current.splitlines(keepends=True)
+    tgt_lines = [ln.rstrip() for ln in norm_target.splitlines()]
+    if tgt_lines:
+        n = len(tgt_lines)
+        for i in range(len(cur_lines) - n + 1):
+            window = [cur_lines[i + j].rstrip("\r\n").rstrip() for j in range(n)]
+            if window == tgt_lines:
+                before = "".join(cur_lines[:i])
+                after = "".join(cur_lines[i + n :])
+                repl_block = norm_repl if norm_repl.endswith("\n") or not after else norm_repl + "\n"
+                return before + repl_block + after
+    return None
+
+
 def _push_patches_to_github(patches: list[FilePatch], summary: str) -> str:
     token = _get_env("GITHUB_TOKEN")
     repo = _get_env("GITHUB_REPO", "hieusalary/img2excel_app")
@@ -295,12 +323,10 @@ def _push_patches_to_github(patches: list[FilePatch], summary: str) -> str:
 
             updated_text = current_text
             for p in file_patches:
-                if not p.target:
-                    updated_text = p.replacement
-                elif p.target in updated_text:
-                    updated_text = updated_text.replace(p.target, p.replacement, 1)
-                else:
+                res = _apply_patch_text(updated_text, p.target, p.replacement)
+                if res is None:
                     raise RuntimeError(f"Không tìm thấy đoạn code cần thay trong {clean_path}.")
+                updated_text = res
 
             if updated_text == current_text:
                 continue
