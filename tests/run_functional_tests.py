@@ -56,6 +56,27 @@ def main() -> int:
             print(f"FAIL: No Excel formulas generated for {name}!")
             all_passed = False
 
+        if name == "tax_percent_table":
+            # Verify NO hardcoded 0.08 / 0.1 in formulas and percentage cells are numeric
+            for _s, coord, formula in formulas:
+                if "0.08" in formula or "0.1" in formula or "8%" in formula or "10%" in formula:
+                    print(f"FAIL: Hardcoded tax rate found in {coord}: {formula}")
+                    all_passed = False
+            wb = load_workbook(out_xlsx, data_only=False)
+            ws = wb.active
+            has_numeric_pct = any(
+                isinstance(cell.value, float) and cell.value in (0.08, 0.1)
+                for row in ws.iter_rows()
+                for cell in row
+            )
+            if not has_numeric_pct:
+                print("FAIL: Expected numeric percentage values (0.08 / 0.1), found none!")
+                all_passed = False
+            has_discount_ref = any("F" in formula for _s, _c, formula in formulas)
+            if not has_discount_ref:
+                print("FAIL: Expected row formula to include optional blank Chiết khấu (%) column F!")
+                all_passed = False
+
     return 0 if all_passed else 1
 
 

@@ -10,6 +10,7 @@ from google.genai import errors as genai_errors
 from google.genai import types
 
 from src.excel_builder import SheetData, WorkbookData
+from src.formula_validator import normalize_and_validate_workbook
 from src.input_loader import PageImage
 
 
@@ -18,19 +19,26 @@ class ExtractionError(Exception):
 
 
 _EXTRACTION_PROMPT = """Bạn là chuyên gia số hóa tài liệu kế toán/bảng biểu sang Excel.
-Hãy đọc kỹ hình ảnh bảng dữ liệu được cung cấp và chuyển thành cấu trúc bảng Excel chuẩn xác.
+Hãy đọc kỹ hình ảnh bảng dữ liệu được cung cấp và chuyển thành cấu trúc bảng Excel chuẩn xác, TỔNG QUÁT và DỄ MỞ RỘNG (thêm biến, thêm hàng, thêm cột, thêm ô).
 
 QUY TẮC BẮT BUỘC:
-1. Giữ nguyên toàn bộ nội dung chữ tiếng Việt có dấu và các con số gốc (không tự bịa số).
-2. Với các ô là GIÁ TRỊ SỐ (số lượng, đơn giá, phần trăm, tiền... không phải công thức): đặt `type = "number"` và `value` là chuỗi số thuần (không chứa ký tự tiền tệ như `đ` hay `VND`). QUAN TRỌNG: Nếu ảnh dùng dấu chấm `.` hoặc dấu phẩy `,` để ngăn cách hàng nghìn kiểu Việt Nam (ví dụ `100.000.000`, `-10.000.000`, `-800.000`), PHẢI bỏ toàn bộ dấu ngăn cách hàng nghìn để trả về số nguyên thuần (ví dụ `"100000000"`, `"-10000000"`, `"-800000"`). Chỉ giữ dấu `.` khi đó thực sự là số thập phân (ví dụ `"12.5"`).
-3. Với các ô là KẾT QUẢ TÍNH TOÁN (ví dụ: Tiền chưa thuế = Số lượng * Đơn giá; Tiền thuế = Tiền chưa thuế * Thuế suất; Thành tiền = Tiền chưa thuế + Tiền thuế; Tổng cộng = SUM(...)):
-   - BẮT BUỘC đặt `type = "formula"` và `value` là công thức Excel bắt đầu bằng dấu `=`, dùng tên hàm tiếng Anh chuẩn (`SUM`, `AVERAGE`, `ROUND`, `IF`...). Đảm bảo tọa độ ô tham chiếu trong công thức chính xác tuyệt đối theo từng cột.
-   - QUY TẮC ĐẶC BIỆT CHO CỘT THUẾ/CHIẾT KHẤU:
-     + Nếu cột thuế suất hoặc chiết khấu là phần trăm (`%`, ví dụ `8%`, `10%`) hoặc hệ số thập phân (`0.x`, ví dụ `0.08`, `0.1`): cột tiền thuế/chiết khấu PHẢI dùng PHÉP NHÂN (ví dụ `Tiền thuế = Tiền chưa thuế * Thuế suất`, `=G2*H2`).
-     + Nếu cột thuế hoặc chiết khấu là số tiền tuyệt đối (không phải `%` hay `0.x`): các cột liên quan dùng PHÉP CỘNG hoặc PHÉP TRỪ đúng theo ngữ cảnh kế toán (ví dụ `Tiền trước thuế = Tổng thanh toán - Tiền thuế`, hoặc `Thành tiền = Tiền hàng - Chiết khấu`, `=G2-H2`), KHÔNG nhân nhầm hai cột tiền với nhau.
-   - Tọa độ ô trong công thức PHẢI khớp chính xác với vị trí hàng (1-indexed: hàng đầu tiên trong `rows` là dòng 1, hàng thứ 2 là dòng 2...) và cột (`A` là cột đầu tiên `cells[0]`, `B` là `cells[1]`, `C` là `cells[2]`...).
-4. Hàng tiêu đề bảng đặt `type = "header"`. Nhãn của dòng tổng cộng (ví dụ "Tổng cộng", "Cộng tiền hàng", "Thuế VAT", "Tổng thanh toán") đặt `type = "total_label"`.
-5. Nếu bảng có các hàng có số lượng cột khác nhau, hãy đệm thêm ô `type = "text", value = ""` sao cho các hàng thẳng cột với nhau để tọa độ công thức luôn chính xác.
+1. Đọc ĐẦY ĐỦ tất cả các cột từ trái sang phải, KHÔNG bỏ sót tiêu đề cột đầu tiên (như `STT`, `Mã hàng`, `Tên hàng hóa / Diễn giải`...). Nếu tiêu đề trong ảnh gộp 2 dòng, hãy gộp lại thành 1 hàng `type = "header"` đầy đủ tên cho mọi cột. Giữ nguyên tiếng Việt có dấu và các con số gốc (không tự bịa số).
+2. Với các ô là GIÁ TRỊ SỐ (số lượng, đơn giá, phần trăm `%`, thuế suất, chiết khấu, tiền... không phải công thức):
+   - BẮT BUỘC đặt `type = "number"` (TUYỆT ĐỐI KHÔNG đặt `type = "text"` cho các ô phần trăm như `8%`, `10%`, `5%`).
+   - `value` là chuỗi số thuần, không chứa đơn vị tiền tệ (`đ`, `VND`). Với số dùng dấu chấm `.` hoặc phẩy `,` ngăn cách hàng nghìn kiểu Việt Nam (VD `100.000.000`, `-800.000`), PHẢI bỏ toàn bộ dấu ngăn cách hàng nghìn để trả về số nguyên thuần (`"100000000"`, `"-800000"`). Chỉ giữ dấu `.` cho phần thập phân (`"12.5"`) hoặc giữ nguyên `%` (`"8%"`).
+3. CÔNG THỨC TỔNG QUÁT & CÓ THỂ MỞ RỘNG (`type = "formula"`):
+   - TUYỆT ĐỐI KHÔNG viết cứng tỷ lệ/hằng số vào trong công thức (ví dụ CẤM viết `=G2*0.08` hay `=G2*8%`) khi trong hàng hoặc trong bảng đã có ô chứa tỷ lệ đó — BẮT BUỘC tham chiếu tới tọa độ ô (ví dụ `=G2*H2`).
+   - Mọi hàng dữ liệu trong cùng một bảng PHẢI dùng chung 1 mẫu công thức tổng quát nhất quán theo tọa độ hàng, bao gồm cả các cột biến số/nhập liệu ĐANG ĐỂ TRỐNG trong cùng hàng để người dùng điền thêm giá trị sau này công thức tự động tính lại:
+     + Nếu có cột `Số lượng (D)`, `Đơn giá (E)`, `Chiết khấu (%) (F)`, `Tiền chưa thuế (G)`, `Thuế suất (H)`, `Tiền thuế (I)`, `Thành tiền (J)`:
+       * `Tiền chưa thuế (G2)` = `=D2*E2*(1-F2)` (kể cả khi `F2` đang để trống; trong Excel ô trống = 0 nên `1-F2 = 1`, và khi người dùng nhập `10%` vào `F2` thì `G2` tự cập nhật!).
+       * Nếu `Chiết khấu` là cột tiền tuyệt đối (không phải `%`): `=D2*E2-F2`.
+       * `Tiền thuế (I2)` = `=G2*H2` (luôn tham chiếu ô `H2`, không bao giờ viết `*0.08`).
+       * `Thành tiền (J2)` = `=G2+I2` (cộng thêm cột phụ phí nếu có).
+     + Nếu cột thuế/chiết khấu là số tiền tuyệt đối (không phải `%`/`0.x`): các cột liên quan dùng phép `+` hoặc `-` đúng ngữ cảnh kế toán (VD: `Tiền chưa thuế = Thành tiền - Tiền thuế`), KHÔNG nhân hai cột tiền với nhau.
+   - Công thức theo cột: Dòng tổng cộng dùng `=SUM(...)` bao trọn vùng dữ liệu phía trên (VD `=SUM(G2:G14)`). Nếu bảng có ô biến số dùng chung (VD tỷ giá, thuế suất chung ở một ô riêng), đặt biến số đó vào ô `type = "number"` riêng và tham chiếu tuyệt đối `$` (VD `$C$2`) để dễ kéo công thức khi thêm hàng.
+   - Tọa độ ô trong công thức PHẢI khớp chính xác với vị trí hàng (1-indexed: hàng đầu tiên trong `rows` là dòng 1, hàng thứ 2 là dòng 2...) và cột (`A` là `cells[0]`, `B` là `cells[1]`...).
+4. Hàng tiêu đề bảng đặt `type = "header"`. Nhãn của dòng tổng cộng (ví dụ "Tổng cộng", "Cộng tiền hàng", "Tổng thanh toán") đặt `type = "total_label"`.
+5. Mọi hàng trong cùng một sheet phải có số cột thẳng hàng với nhau (đệm thêm ô `type = "text", value = ""` nếu cần).
 6. Chỉ trả về JSON đúng theo schema được yêu cầu.
 """
 
@@ -113,7 +121,7 @@ def extract_workbook(
         wb_data = _call_gemini_with_retry(client, model=model, contents=contents)
         if progress_callback:
             progress_callback(1, 1, "Đã phân tích xong!")
-        return wb_data
+        return normalize_and_validate_workbook(wb_data)
 
     # Separate sheet per page so formulas on each page have clean 1-based row coordinates
     all_sheets: list[SheetData] = []
@@ -134,4 +142,4 @@ def extract_workbook(
     if progress_callback:
         progress_callback(total, total, "Đã phân tích xong tất cả các trang!")
 
-    return WorkbookData(sheets=all_sheets)
+    return normalize_and_validate_workbook(WorkbookData(sheets=all_sheets))

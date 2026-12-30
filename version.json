@@ -1,4 +1,4 @@
 {
-  "version": "1.0.5",
-  "notes": "Làm rõ quy tắc công thức cột thuế/chiết khấu (% hoặc 0.x dùng phép nhân, tiền tuyệt đối dùng cộng/trừ)."
+  "version": "1.0.6",
+  "notes": "Nâng cấp công thức tổng quát (tham chiếu ô, không cứng hóa tỷ lệ, hỗ trợ ô trống & Excel Table tự mở rộng hàng/cột)."
 }

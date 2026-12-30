@@ -114,17 +114,17 @@ def generate_all(samples_dir: Path) -> dict[str, Path]:
         ],
     )
 
-    # TC-F06: Tax percentage table (regression test for tax % -> multiply)
+    # TC-F06: Tax percentage + blank discount column table (matches user's real screenshot)
     tax_pct_path = _draw_table_image(
         samples_dir / "tax_percent_table.png",
-        title="BẢNG TÍNH THUẾ THEO THUẾ SUẤT (%)",
-        col_widths=[140, 130, 150, 110, 130],
+        title="BẢNG KÊ CHI TIẾT HÀNG HÓA",
+        col_widths=[50, 180, 90, 90, 100, 130, 140, 100, 110, 120],
         rows=[
-            ["Sản phẩm", "Đơn giá", "Tiền chưa thuế", "Thuế suất", "Tiền thuế"],
-            ["Sản phẩm A", "12,000", "24,000", "8%", "1,920"],
-            ["Sản phẩm B", "3,000", "12,000", "10%", "1,200"],
-            ["Sản phẩm C", "10,000", "20,000", "5%", "1,000"],
-            ["Tổng cộng", "", "56,000", "", "4,120"],
+            ["STT", "Tên hàng", "Đơn vị tính", "Số lượng", "Đơn giá", "Chiết khấu (%)", "Tiền chưa thuế", "Thuế suất", "Tiền thuế", "Thành tiền"],
+            ["1", "Băng dính nhỏ", "Cuộn", "2", "12,000", "", "24,000", "8%", "1,920", "25,920"],
+            ["2", "Bút bi xanh", "cái", "10", "3,200", "", "32,000", "8%", "2,560", "34,560"],
+            ["3", "Ghim bấm", "Hộp", "5", "2,400", "", "12,000", "10%", "1,200", "13,200"],
+            ["4", "Giấy in A4", "ram", "3", "58,796", "", "176,388", "8%", "14,111", "190,499"],
         ],
     )
 
