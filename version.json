@@ -1,4 +1,4 @@
 {
-  "version": "1.0.4",
-  "notes": "Cập nhật kiểm tra phiên bản tức thì không bị cache CDN và sửa mép dưới nút Báo cáo lỗi."
+  "version": "1.0.5",
+  "notes": "Cần cập nhật lại prompt trích xuất của AI trong file `src/ai_extractor.py` để định nghĩa rõ ràng rằng 'Thành tiền' (hoặc"
 }
